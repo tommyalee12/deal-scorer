@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Central PA Deal Scorer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#ffffff;--bg-secondary:#f5f5f4;--bg-tertiary:#f0efed;
+  --text-primary:#1a1a1a;--text-secondary:#6b7280;--text-tertiary:#9ca3af;
+  --border-light:rgba(0,0,0,0.10);--border-mid:rgba(0,0,0,0.18);
+  --blue:#185FA5;--blue-dark:#0c447c;--blue-light:#e6f1fb;
+  --green:#3B6D11;--green-bg:#EAF3DE;
+  --amber:#854F0B;--amber-bg:#FAEEDA;
+  --red:#A32D2D;--red-bg:#FCEBEB;
+  --radius-md:8px;--radius-lg:12px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg-primary:#1c1c1e;--bg-secondary:#2c2c2e;--bg-tertiary:#141414;
+    --text-primary:#f5f5f5;--text-secondary:#a0a0a8;--text-tertiary:#6c6c74;
+    --border-light:rgba(255,255,255,0.10);--border-mid:rgba(255,255,255,0.18);
+    --blue-light:#0c2a45;
+    --green-bg:#1a2e0a;--amber-bg:#2e1e04;--red-bg:#2e0a0a;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-tertiary);min-height:100vh;color:var(--text-primary)}
+.app{max-width:1080px;margin:0 auto;padding:1.5rem 1rem}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:12px}
+.topbar h1{font-size:20px;font-weight:500}
+.topbar p{font-size:13px;color:var(--text-secondary);margin-top:2px}
+.topbar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0.5px solid var(--border-mid);border-radius:var(--radius-md);background:var(--bg-primary);color:var(--text-primary);font-size:13px;cursor:pointer;transition:background .15s;font-family:inherit}
+.btn:hover{background:var(--bg-secondary)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{background:var(--blue-dark)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.danger{color:var(--red);border-color:rgba(162,45,45,0.3)}
+.btn.danger:hover{background:var(--red-bg)}
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem}
+.metric{background:var(--bg-secondary);border-radius:var(--radius-md);padding:.85rem 1rem}
+.metric .m-label{font-size:12px;color:var(--text-secondary);margin-bottom:3px}
+.metric .m-val{font-size:22px;font-weight:500}
+.tabs{display:flex;border-bottom:0.5px solid var(--border-light);margin-bottom:1rem}
+.tab{padding:8px 18px;font-size:13px;cursor:pointer;color:var(--text-secondary);border:none;border-bottom:2px solid transparent;background:none;margin-bottom:-1px;font-family:inherit}
+.tab.active{color:var(--text-primary);border-bottom-color:var(--blue);font-weight:500}
+.pipeline{display:flex;flex-direction:column;gap:10px}
+.deal-card{background:var(--bg-primary);border:0.5px solid var(--border-light);border-radius:var(--radius-lg);padding:1rem 1.25rem;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+.deal-card:hover{border-color:var(--border-mid)}
+.deal-addr{font-size:15px;font-weight:500}
+.deal-meta{font-size:12px;color:var(--text-secondary);margin-top:3px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:500;white-space:nowrap}
+.pill-green{background:var(--green-bg);color:var(--green)}
+.pill-yellow{background:var(--amber-bg);color:var(--amber)}
+.pill-red{background:var(--red-bg);color:var(--red)}
+.pill-gray{background:var(--bg-secondary);color:var(--text-secondary)}
+.deal-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.big-score{font-size:28px;font-weight:500;text-align:right;min-width:56px}
+.score-green{color:var(--green)}.score-yellow{color:var(--amber)}.score-red{color:var(--red)}.score-gray{color:var(--text-secondary)}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--text-secondary);font-size:14px;line-height:1.8}
+.empty-state a{color:var(--blue);cursor:pointer;text-decoration:none}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:1.5rem 1rem;z-index:200;overflow-y:auto}
+.modal{background:var(--bg-primary);border-radius:var(--radius-lg);border:0.5px solid var(--border-mid);width:100%;max-width:680px;padding:1.5rem}
+.modal h2{font-size:17px;font-weight:500;margin-bottom:1.25rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.sec-label{font-size:11px;font-weight:500;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em;grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border-light)}
+.sec-label:first-child{margin-top:0;padding-top:0;border-top:none}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;color:var(--text-secondary)}
+.field input,.field select{padding:8px 10px;border:0.5px solid var(--border-mid);border-radius:var(--radius-md);background:var(--bg-primary);color:var(--text-primary);font-size:14px;width:100%;font-family:inherit}
+.field input:focus,.field select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.12)}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:1.5rem;padding-top:1rem;border-top:0.5px solid var(--border-light)}
+.rehab-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}
+.rehab-item{display:flex;align-items:center;gap:8px;background:var(--bg-secondary);border-radius:var(--radius-md);padding:8px 10px}
+.rehab-icon{font-size:15px;flex-shrink:0;width:20px;text-align:center}
+.rehab-label{font-size:12px;color:var(--text-secondary);flex:1}
+.rehab-input{width:90px;padding:4px 7px;border:0.5px solid var(--border-mid);border-radius:var(--radius-md);background:var(--bg-primary);color:var(--text-primary);font-size:13px;text-align:right;font-family:inherit}
+.rehab-input:focus{outline:none;border-color:var(--blue)}
+.rehab-total-row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--bg-primary);border:0.5px solid var(--border-mid);border-radius:var(--radius-md)}
+.rehab-total-label{font-size:13px;font-weight:500}
+.rehab-total-val{font-size:15px;font-weight:500;color:var(--blue)}
+.detail-scores{display:flex;flex-direction:column;gap:10px;margin:1rem 0}
+.bar-row{display:flex;align-items:center;gap:10px}
+.bar-label{font-size:13px;color:var(--text-secondary);width:130px;flex-shrink:0}
+.bar-track{flex:1;height:7px;background:var(--bg-secondary);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px}
+.bar-val{font-size:13px;font-weight:500;width:38px;text-align:right}
+.snapshot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:1rem}
+.snap-item .snap-label{font-size:11px;color:var(--text-secondary)}
+.snap-item .snap-val{font-size:14px;font-weight:500;margin-top:2px}
+.share-box{display:flex;gap:8px;align-items:center;background:var(--bg-secondary);border-radius:var(--radius-md);padding:8px 12px;margin-top:12px}
+.share-box input{flex:1;border:none;background:none;font-size:12px;color:var(--text-primary);outline:none;font-family:inherit}
+.compare-wrap{overflow-x:auto}
+.compare-table{width:100%;border-collapse:collapse;font-size:13px}
+.compare-table th{font-size:11px;font-weight:500;color:var(--text-secondary);text-align:left;padding:8px 12px;border-bottom:0.5px solid var(--border-light);white-space:nowrap}
+.compare-table td{padding:8px 12px;border-bottom:0.5px solid var(--border-light);vertical-align:top}
+.compare-table tr:last-child td{border-bottom:none}
+.compare-table tr:nth-child(even) td{background:var(--bg-secondary)}
+.compare-table .row-label{font-size:12px;color:var(--text-secondary);font-weight:500;white-space:nowrap}
+.compare-table .score-cell{font-weight:500}
+.asmp-section{background:var(--bg-primary);border:0.5px solid var(--border-light);border-radius:var(--radius-lg);margin-bottom:10px;overflow:hidden}
+.asmp-section-hdr{padding:.75rem 1.25rem;font-size:13px;font-weight:500;background:var(--bg-secondary);border-bottom:0.5px solid var(--border-light)}
+.asmp-row{display:flex;align-items:center;justify-content:space-between;padding:10px 1.25rem;border-bottom:0.5px solid var(--border-light);gap:12px}
+.asmp-row:last-child{border-bottom:none}
+.asmp-row-label{font-size:13px;flex:1}
+.asmp-row-hint{font-size:11px;color:var(--text-tertiary);margin-top:1px}
+.asmp-row-input{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.asmp-row-input input{width:80px;padding:5px 8px;border:0.5px solid var(--border-mid);border-radius:var(--radius-md);background:var(--bg-primary);color:var(--text-primary);font-size:13px;text-align:right;font-family:inherit}
+.asmp-row-input input:focus{outline:none;border-color:var(--blue)}
+.asmp-row-input .unit{font-size:12px;color:var(--text-secondary);min-width:20px}
+.divider{height:0.5px;background:var(--border-light);margin:1rem 0}
+@media(max-width:600px){
+  .summary-grid{grid-template-columns:1fr 1fr}
+  .form-grid{grid-template-columns:1fr}
+  .form-grid .full,.sec-label{grid-column:1}
+  .rehab-grid{grid-template-columns:1fr}
+  .rehab-total-row{grid-column:1}
+  .snapshot{grid-template-columns:1fr 1fr}
+  .deal-card{grid-template-columns:1fr}
+  .big-score{text-align:left}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div>
+      <h1>Central PA Deal Scorer</h1>
+      <p>Investment property analysis — Central Pennsylvania</p>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" onclick="exportCSV()">Export CSV</button>
+      <button class="btn primary" onclick="openAdd()">+ Add deal</button>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="metric"><div class="m-label">Total deals</div><div class="m-val" id="s-total">0</div></div>
+    <div class="metric"><div class="m-label">Strong buys</div><div class="m-val score-green" id="s-strong">0</div></div>
+    <div class="metric"><div class="m-label">Avg score</div><div class="m-val" id="s-avg">—</div></div>
+    <div class="metric"><div class="m-label">Avg asking</div><div class="m-val" id="s-price">—</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('pipeline',this)">Pipeline</button>
+    <button class="tab" onclick="switchTab('compare',this)">Compare</button>
+    <button class="tab" onclick="switchTab('assumptions',this)">Assumptions</button>
+  </div>
+
+  <div id="tab-pipeline"><div class="pipeline" id="deal-list"></div></div>
+  <div id="tab-compare" style="display:none"><div id="compare-view"></div></div>
+  <div id="tab-assumptions" style="display:none"><div id="assumptions-view"></div></div>
+</div>
+
+<div id="modal-root"></div>
+
+<script>
+const REHAB_ITEMS=[
+  {key:'flooring',   label:'Flooring',         icon:'🪵'},
+  {key:'paint',      label:'Paint',             icon:'🖌️'},
+  {key:'cabinets',   label:'Kitchen Cabinets',  icon:'🚪'},
+  {key:'vanities',   label:'Bathroom Vanities', icon:'🚿'},
+  {key:'appliances', label:'Appliances',        icon:'🍳'},
+  {key:'roof',       label:'Roof',              icon:'🏠'},
+  {key:'hvac',       label:'HVAC',              icon:'❄️'},
+  {key:'windows',    label:'Windows',           icon:'🪟'},
+  {key:'plumbing',   label:'Plumbing',          icon:'🔧'},
+];
+
+let ASMP={
+  capTarget:.065,vacancy:.07,opex:.40,cocTarget:.08,
+  downPct:.20,rate:.075,termYrs:30,
+  minProfit:25000,arvRule:.70,
+  holdPct:.01,holdMo:5,sellPct:.08,
+  bathPremium:.03,bathFlipPts:2,
+  prMax:35,prTarget:.05,
+  arvMax:30,arvTarget:.15,
+  apprRate:.04,apprFull:.06,
+  domMax:15,domStale:60,
+  wRental:.35,wFlip:.30,wMomentum:.20,wComps:.15,
+};
+
+let deals=[];
+try{deals=JSON.parse(localStorage.getItem('cpa_deals_v4')||'[]');}catch(e){}
+try{Object.assign(ASMP,JSON.parse(localStorage.getItem('cpa_asmp_v4')||'{}'));}catch(e){}
+function save(){try{localStorage.setItem('cpa_deals_v4',JSON.stringify(deals));}catch(e){}}
+function saveAsmp(){try{localStorage.setItem('cpa_asmp_v4',JSON.stringify(ASMP));}catch(e){}}
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2);}
+const $=id=>document.getElementById(id);
+const num=id=>{const v=parseFloat($(id)?.value);return isNaN(v)?null:v;};
+const str=id=>$(id)?.value||'';
+const fmt$=n=>n!=null?'$'+Math.round(n).toLocaleString():'—';
+const fmtN=(n,d=1)=>n!=null?(+n).toFixed(d):'—';
+
+function rehabTotal(d){return REHAB_ITEMS.reduce((s,i)=>s+(d.rehab?.[i.key]||0),0);}
+
+function scoreRental(d){
+  if(!d.askingPrice||!d.rent)return null;
+  const bm=1+ASMP.bathPremium*Math.max(0,(d.baths||1)-1);
+  const noi=d.rent*bm*12*(1-ASMP.vacancy)*(1-ASMP.opex)-(d.monthlyTax||0)*12;
+  const capPts=(noi/d.askingPrice)/ASMP.capTarget*50;
+  const loan=d.askingPrice*(1-ASMP.downPct),n=ASMP.termYrs*12,r=ASMP.rate/12;
+  const annPmt=loan*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1)*12;
+  const cocPts=((noi-annPmt)/(d.askingPrice*ASMP.downPct))/ASMP.cocTarget*50;
+  return Math.min(100,Math.max(0,capPts+cocPts));
+}
+function scoreFlip(d){
+  if(!d.askingPrice||!d.arv)return null;
+  const profit=d.arv-d.askingPrice-rehabTotal(d)-d.arv*ASMP.holdPct*ASMP.holdMo-d.arv*ASMP.sellPct;
+  const profitPts=Math.max(0,profit/ASMP.minProfit*65);
+  const arvPts=d.askingPrice<=d.arv*ASMP.arvRule?25:Math.max(0,25*(1-(d.askingPrice-d.arv*ASMP.arvRule)/(d.arv*.10)));
+  return Math.min(100,Math.max(0,profitPts+arvPts+Math.min(10,(d.baths||1)*ASMP.bathFlipPts)));
+}
+function scoreMomentum(d){
+  const F=d.askingPrice||0,M=d.origList||0,G=d.arv||0,L=d.dom;
+  const c1=(M>0&&F<M)?Math.min(ASMP.prMax,(M-F)/M/ASMP.prTarget*ASMP.prMax):0;
+  const c2=(G>0&&F<G)?Math.min(ASMP.arvMax,(G-F)/G/ASMP.arvTarget*ASMP.arvMax):0;
+  const c3=Math.min(20,Math.max(0,ASMP.apprRate/ASMP.apprFull*20));
+  const c4=L!=null?Math.min(ASMP.domMax,Math.max(0,(1-Math.min(L,ASMP.domStale)/ASMP.domStale)*ASMP.domMax)):0;
+  return Math.min(100,Math.max(0,c1+c2+c3+c4));
+}
+function scoreComps(d){
+  if(!d.askingPrice||!d.arv)return null;
+  return Math.min(100,Math.max(0,(1-d.askingPrice/d.arv)*200));
+}
+function scores(d){
+  const rental=scoreRental(d),flip=scoreFlip(d),mom=scoreMomentum(d),comps=scoreComps(d);
+  if(rental==null&&flip==null)return{rental,flip,mom,comps,composite:null};
+  const composite=Math.round((rental||0)*ASMP.wRental+(flip||0)*ASMP.wFlip+(mom||0)*ASMP.wMomentum+(comps||0)*ASMP.wComps);
+  return{rental,flip,mom,comps,composite};
+}
+function tier(s){return s==null?null:s>=70?'Strong Buy':s>=50?'Watch List':'Pass';}
+function pillClass(s){return s==null?'pill-gray':s>=70?'pill-green':s>=50?'pill-yellow':'pill-red';}
+function bigClass(s){return s==null?'score-gray':s>=70?'score-green':s>=50?'score-yellow':'score-red';}
+function barColor(v){return v==null?'#aaa':v>=70?'#3B6D11':v>=50?'#854F0B':'#A32D2D';}
+
+function rehabSummary(d){
+  const items=REHAB_ITEMS.filter(i=>(d.rehab?.[i.key]||0)>0);
+  if(!items.length)return'No rehab costs entered';
+  return items.map(i=>i.label).join(', ')+' — '+fmt$(rehabTotal(d))+' total';
+}
+
+function renderDeals(){
+  const el=$('deal-list');
+  updateSummary();
+  if(!deals.length){
+    el.innerHTML=`<div class="empty-state">No deals yet.<br><a onclick="openAdd()">Add your first deal</a> or <a onclick="loadDemo()">load demo data</a>.</div>`;
+    return;
+  }
+  const sorted=[...deals].sort((a,b)=>(scores(b).composite||0)-(scores(a).composite||0));
+  el.innerHTML=sorted.map(d=>{
+    const s=scores(d),t=tier(s.composite);
+    return`<div class="deal-card">
+      <div>
+        <div class="deal-addr">${d.address}</div>
+        <div class="deal-meta">${d.strategy} &middot; ${fmt$(d.askingPrice)} &middot; ARV ${fmt$(d.arv)} &middot; ${d.beds||'?'}bd/${d.baths||'?'}ba${d.dom!=null?' &middot; '+d.dom+'d on market':''}</div>
+        <div class="deal-meta" style="margin-top:2px">${rehabSummary(d)}</div>
+        <div class="pills">
+          ${t?`<span class="pill ${pillClass(s.composite)}">${t}</span>`:''}
+          ${s.rental!=null?`<span class="pill ${pillClass(s.rental)}">Rental ${fmtN(s.rental)}</span>`:''}
+          ${s.flip!=null?`<span class="pill ${pillClass(s.flip)}">Flip ${fmtN(s.flip)}</span>`:''}
+          <span class="pill ${pillClass(s.mom)}">Momentum ${fmtN(s.mom)}</span>
+          ${s.comps!=null?`<span class="pill ${pillClass(s.comps)}">Comps ${fmtN(s.comps)}</span>`:''}
+        </div>
+        <div class="deal-actions">
+          <button class="btn sm" onclick="openDetail('${d.id}')">Details</button>
+          <button class="btn sm" onclick="openEdit('${d.id}')">Edit</button>
+          <button class="btn sm" onclick="shareLink('${d.id}')">Share</button>
+          <button class="btn sm danger" onclick="removeDeal('${d.id}')">Remove</button>
+        </div>
+      </div>
+      <div class="big-score ${bigClass(s.composite)}">${s.composite!=null?s.composite:'—'}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateSummary(){
+  const all=deals.map(d=>scores(d).composite).filter(s=>s!=null);
+  $('s-total').textContent=deals.length;
+  $('s-strong').textContent=all.filter(s=>s>=70).length;
+  $('s-avg').textContent=all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length):'—';
+  const prices=deals.map(d=>d.askingPrice).filter(Boolean);
+  $('s-price').textContent=prices.length?'$'+Math.round(prices.reduce((a,b)=>a+b,0)/prices.length).toLocaleString():'—';
+}
+
+function removeDeal(id){
+  if(!confirm('Remove this deal?'))return;
+  deals=deals.filter(d=>d.id!==id);
+  save();renderDeals();renderCompare();
+}
+
+function switchTab(name,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  $('tab-pipeline').style.display=name==='pipeline'?'':'none';
+  $('tab-compare').style.display=name==='compare'?'':'none';
+  $('tab-assumptions').style.display=name==='assumptions'?'':'none';
+  if(name==='compare')renderCompare();
+  if(name==='assumptions')renderAssumptions();
+}
+
+function rehabHTML(rehab={}){
+  return`<div class="rehab-grid" id="rehab-grid">
+    ${REHAB_ITEMS.map(item=>`
+      <div class="rehab-item">
+        <span class="rehab-icon">${item.icon}</span>
+        <span class="rehab-label">${item.label}</span>
+        <input class="rehab-input" type="number" min="0" placeholder="0"
+          id="r-${item.key}" value="${rehab[item.key]||''}"
+          oninput="updateRehabTotal()"/>
+      </div>`).join('')}
+    <div class="rehab-total-row">
+      <span class="rehab-total-label">Total rehab cost</span>
+      <span class="rehab-total-val" id="rehab-total-display">$0</span>
+    </div>
+  </div>`;
+}
+
+function updateRehabTotal(){
+  let total=0;
+  REHAB_ITEMS.forEach(item=>{const v=parseFloat($('r-'+item.key)?.value)||0;total+=v;});
+  const el=$('rehab-total-display');
+  if(el)el.textContent='$'+Math.round(total).toLocaleString();
+}
+
+function formHTML(d={}){
+  const sel=(opts,cur)=>opts.map(o=>`<option value="${o}"${cur===o?' selected':''}>${o}</option>`).join('');
+  return`<div class="form-grid">
+    <div class="sec-label">Property info</div>
+    <div class="field full"><label>Address *</label><input id="f-addr" type="text" placeholder="123 Main St, Harrisburg, PA 17101" value="${d.address||''}"/></div>
+    <div class="field"><label>Strategy</label><select id="f-strat">${sel(['SFR','Multi-Family','Fix & Flip'],d.strategy||'SFR')}</select></div>
+    <div class="sec-label">Pricing</div>
+    <div class="field"><label>Asking price ($) *</label><input id="f-ask" type="number" placeholder="150000" value="${d.askingPrice||''}"/></div>
+    <div class="field"><label>Original list price ($)</label><input id="f-orig" type="number" placeholder="160000" value="${d.origList||''}"/></div>
+    <div class="field"><label>Est. ARV ($)</label><input id="f-arv" type="number" placeholder="175000" value="${d.arv||''}"/></div>
+    <div class="field"><label>Days on market</label><input id="f-dom" type="number" placeholder="21" value="${d.dom!=null?d.dom:''}"/></div>
+    <div class="sec-label">Income &amp; expenses</div>
+    <div class="field"><label>Est. monthly rent ($)</label><input id="f-rent" type="number" placeholder="1300" value="${d.rent||''}"/></div>
+    <div class="field"><label>Monthly property tax ($)</label><input id="f-tax" type="number" placeholder="250" value="${d.monthlyTax||''}"/></div>
+    <div class="sec-label">Property details</div>
+    <div class="field"><label>Sq ft</label><input id="f-sqft" type="number" placeholder="1200" value="${d.sqft||''}"/></div>
+    <div class="field"><label>Year built</label><input id="f-yr" type="number" placeholder="1975" value="${d.yearBuilt||''}"/></div>
+    <div class="field"><label>Bedrooms</label><input id="f-beds" type="number" placeholder="3" value="${d.beds||''}"/></div>
+    <div class="field"><label>Bathrooms</label><input id="f-baths" type="number" step="0.5" placeholder="2" value="${d.baths||''}"/></div>
+    <div class="sec-label">Rehab cost estimator — enter what applies, leave blank to skip</div>
+    ${rehabHTML(d.rehab||{})}
+  </div>`;
+}
+
+function openAdd(){
+  showModal(`<div class="modal"><h2>Add new deal</h2>${formHTML()}
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="saveDeal(null)">Save &amp; score</button>
+    </div></div>`);
+  setTimeout(updateRehabTotal,50);
+}
+
+function openEdit(id){
+  const d=deals.find(x=>x.id===id);if(!d)return;
+  showModal(`<div class="modal"><h2>Edit deal</h2>${formHTML(d)}
+    <div class="modal-footer">
+      <button class="btn danger" onclick="removeDeal('${id}');closeModal()">Delete</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="saveDeal('${id}')">Update</button>
+    </div></div>`);
+  setTimeout(updateRehabTotal,50);
+}
+
+function saveDeal(editId){
+  const addr=str('f-addr').trim();
+  if(!addr){alert('Address is required.');return;}
+  if(!num('f-ask')){alert('Asking price is required.');return;}
+  const rehab={};
+  REHAB_ITEMS.forEach(item=>{const v=parseFloat($('r-'+item.key)?.value);if(!isNaN(v)&&v>0)rehab[item.key]=v;});
+  const d={
+    id:editId||uid(),address:addr,strategy:str('f-strat'),
+    askingPrice:num('f-ask'),origList:num('f-orig'),arv:num('f-arv'),dom:num('f-dom'),
+    rent:num('f-rent'),monthlyTax:num('f-tax'),sqft:num('f-sqft'),
+    yearBuilt:num('f-yr'),beds:num('f-beds'),baths:num('f-baths'),rehab,
+  };
+  if(editId){deals=deals.map(x=>x.id===editId?d:x);}else{deals.push(d);}
+  save();closeModal();renderDeals();renderCompare();
+}
+
+function openDetail(id){
+  const d=deals.find(x=>x.id===id);if(!d)return;
+  const s=scores(d),t=tier(s.composite),rt=rehabTotal(d);
+  const bars=[{label:'Rental ROI',val:s.rental},{label:'Fix & Flip',val:s.flip},{label:'Momentum',val:s.mom},{label:'Comps value',val:s.comps}];
+  const rehabItems=REHAB_ITEMS.filter(i=>(d.rehab?.[i.key]||0)>0);
+  const snaps=[['Asking',fmt$(d.askingPrice)],['ARV',fmt$(d.arv)],['Rent/mo',fmt$(d.rent)],['Tax/mo',fmt$(d.monthlyTax)],['Beds/Baths',`${d.beds||'?'}/${d.baths||'?'}`],['Sq ft',d.sqft?d.sqft.toLocaleString():'—'],['Year built',d.yearBuilt||'—'],['DOM',d.dom!=null?d.dom+'d':'—'],['Total rehab',fmt$(rt)]];
+  showModal(`<div class="modal"><h2>${d.address}</h2>
+    <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:1rem">
+      <span style="font-size:36px;font-weight:500;color:${barColor(s.composite)}">${s.composite!=null?s.composite:'—'}</span>
+      <span style="font-size:14px;color:var(--text-secondary)">/100</span>
+      ${t?`<span class="pill ${pillClass(s.composite)}" style="font-size:12px;padding:4px 10px">${t}</span>`:''}
+    </div>
+    <div class="detail-scores">
+      ${bars.map(b=>`<div class="bar-row">
+        <div class="bar-label">${b.label}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,b.val||0)}%;background:${barColor(b.val)}"></div></div>
+        <div class="bar-val" style="color:${barColor(b.val)}">${fmtN(b.val)}</div>
+      </div>`).join('')}
+    </div>
+    <div class="divider"></div>
+    <div class="snapshot">${snaps.map(([l,v])=>`<div class="snap-item"><div class="snap-label">${l}</div><div class="snap-val">${v}</div></div>`).join('')}</div>
+    ${rehabItems.length?`<div style="margin-top:1rem">
+      <div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em">Rehab breakdown</div>
+      ${rehabItems.map(i=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:0.5px solid var(--border-light)">
+        <span style="color:var(--text-secondary)">${i.icon} ${i.label}</span>
+        <span style="font-weight:500">${fmt$(d.rehab[i.key])}</span>
+      </div>`).join('')}
+      <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;font-weight:500">
+        <span>Total</span><span style="color:var(--blue)">${fmt$(rt)}</span>
+      </div>
+    </div>`:''}
+    <div class="modal-footer">
+      <button class="btn" onclick="shareLink('${id}')">Share link</button>
+      <button class="btn" onclick="closeModal();openEdit('${id}')">Edit</button>
+      <button class="btn primary" onclick="closeModal()">Close</button>
+    </div></div>`);
+}
+
+function shareLink(id){
+  const d=deals.find(x=>x.id===id);if(!d)return;
+  const url=location.href.split('?')[0]+'?deal='+btoa(JSON.stringify({v:1,deal:d}));
+  showModal(`<div class="modal"><h2>Share deal</h2>
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Anyone with this link can view scoring for <strong>${d.address}</strong>.</p>
+    <div class="share-box">
+      <input type="text" id="share-url" value="${url}" readonly onclick="this.select()"/>
+      <button class="btn sm" onclick="navigator.clipboard.writeText(document.getElementById('share-url').value).then(()=>{this.textContent='Copied!'})">Copy</button>
+    </div>
+    <div class="modal-footer"><button class="btn primary" onclick="closeModal()">Done</button></div></div>`);
+}
+
+function renderCompare(){
+  const cv=$('compare-view');
+  if(deals.length<2){cv.innerHTML='<div class="empty-state">Add at least 2 deals to compare side-by-side.</div>';return;}
+  const rows=[
+    {label:'Strategy',fn:d=>d.strategy},
+    {label:'Asking price',fn:d=>fmt$(d.askingPrice)},
+    {label:'Orig list',fn:d=>fmt$(d.origList)},
+    {label:'ARV',fn:d=>fmt$(d.arv)},
+    {label:'Rent / mo',fn:d=>fmt$(d.rent)},
+    {label:'Tax / mo',fn:d=>fmt$(d.monthlyTax)},
+    {label:'Beds / Baths',fn:d=>`${d.beds||'?'} / ${d.baths||'?'}`},
+    {label:'Sq ft',fn:d=>d.sqft?d.sqft.toLocaleString():'—'},
+    {label:'DOM',fn:d=>d.dom!=null?d.dom+'d':'—'},
+    {label:'Total rehab',fn:d=>fmt$(rehabTotal(d))},
+    ...REHAB_ITEMS.map(i=>({label:'  '+i.label,fn:d=>(d.rehab?.[i.key])?fmt$(d.rehab[i.key]):'—'})),
+    {label:'',fn:null},
+    {label:'Rental ROI',fn:d=>fmtN(scores(d).rental),sc:d=>scores(d).rental},
+    {label:'Fix & Flip',fn:d=>fmtN(scores(d).flip),sc:d=>scores(d).flip},
+    {label:'Momentum',fn:d=>fmtN(scores(d).mom),sc:d=>scores(d).mom},
+    {label:'Comps value',fn:d=>fmtN(scores(d).comps),sc:d=>scores(d).comps},
+    {label:'Investment score',fn:d=>`<strong style="font-size:15px">${scores(d).composite!=null?scores(d).composite:'—'}</strong>`,sc:d=>scores(d).composite},
+  ];
+  cv.innerHTML=`<div class="compare-wrap"><table class="compare-table">
+    <thead><tr><th style="width:150px"></th>${deals.map(d=>`<th>${d.address.split(',')[0]}<br><span style="font-weight:400">${d.strategy}</span></th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row=>{
+      if(!row.fn)return`<tr><td colspan="${deals.length+1}" style="padding:2px 12px"></td></tr>`;
+      return`<tr><td class="row-label">${row.label}</td>${deals.map(d=>{
+        const val=row.fn(d),v=row.sc?row.sc(d):null;
+        return`<td class="score-cell" style="${v!=null?'color:'+barColor(v)+';':''}">${val}</td>`;
+      }).join('')}</tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function asmpRow(label,hint,key,unit,step,scale=1){
+  const val=ASMP[key]*scale;
+  const display=parseFloat(Number.isInteger(val)?val:val.toFixed(4));
+  return`<div class="asmp-row">
+    <div><div class="asmp-row-label">${label}</div>${hint?`<div class="asmp-row-hint">${hint}</div>`:''}</div>
+    <div class="asmp-row-input">
+      <input type="number" step="${step}" value="${display}" onchange="updateAsmp('${key}',this.value,${scale})"/>
+      <span class="unit">${unit}</span>
+    </div>
+  </div>`;
+}
+function updateAsmp(key,val,scale=1){
+  const v=parseFloat(val);
+  if(!isNaN(v)){ASMP[key]=v/scale;saveAsmp();renderDeals();renderCompare();}
+}
+
+function renderAssumptions(){
+  $('assumptions-view').innerHTML=`<div>
+    <div class="asmp-section">
+      <div class="asmp-section-hdr">Rental investment</div>
+      ${asmpRow('Target cap rate','Minimum acceptable cap rate','capTarget','%','0.1',100)}
+      ${asmpRow('Target cash-on-cash return','Minimum CoC return threshold','cocTarget','%','0.1',100)}
+      ${asmpRow('Vacancy rate','Expected vacancy as % of gross rent','vacancy','%','0.5',100)}
+      ${asmpRow('Operating expense ratio','Taxes, insurance, mgmt, maintenance','opex','%','1',100)}
+      ${asmpRow('Down payment','Investment property down payment','downPct','%','1',100)}
+      ${asmpRow('Interest rate (30-yr fixed)','Update monthly','rate','%','0.05',100)}
+      ${asmpRow('Loan term','','termYrs','yrs','1')}
+      ${asmpRow('Bath rent premium','Rent boost per extra bath above 1st','bathPremium','%','0.5',100)}
+    </div>
+    <div class="asmp-section">
+      <div class="asmp-section-hdr">Fix &amp; flip</div>
+      ${asmpRow('Min target gross profit','For a full profit score','minProfit','$','1000')}
+      ${asmpRow('Max purchase as % of ARV','70% rule','arvRule','%','1',100)}
+      ${asmpRow('Holding cost (% of ARV/mo)','Finance, taxes, utilities, insurance','holdPct','%','0.1',100)}
+      ${asmpRow('Hold period','Expected months to sell','holdMo','mo','1')}
+      ${asmpRow('Selling costs (% of ARV)','Agent commissions and closing costs','sellPct','%','0.5',100)}
+      ${asmpRow('Bath flip bonus (pts/bath)','Score points per bathroom, capped at 10','bathFlipPts','pts','1')}
+    </div>
+    <div class="asmp-section">
+      <div class="asmp-section-hdr">Market momentum</div>
+      ${asmpRow('Price reduction — max points','Max score from this component','prMax','pts','1')}
+      ${asmpRow('Price reduction — % for full score','% below orig list for max points','prTarget','%','0.5',100)}
+      ${asmpRow('List vs. ARV — max points','Max score from this component','arvMax','pts','1')}
+      ${asmpRow('List vs. ARV — % below for full score','Discount to ARV for max points','arvTarget','%','0.5',100)}
+      ${asmpRow('YoY neighborhood appreciation','Update quarterly','apprRate','%','0.1',100)}
+      ${asmpRow('Appreciation rate for full score','Rate for full 20 pts','apprFull','%','0.5',100)}
+      ${asmpRow('DOM hot threshold','At or below = full DOM points','domStale','days','1')}
+      ${asmpRow('DOM max points','Max score contribution from DOM','domMax','pts','1')}
+    </div>
+    <div class="asmp-section">
+      <div class="asmp-section-hdr">Score weights — must total 100%</div>
+      ${asmpRow('Rental ROI weight','','wRental','%','1',100)}
+      ${asmpRow('Fix & Flip weight','','wFlip','%','1',100)}
+      ${asmpRow('Market Momentum weight','','wMomentum','%','1',100)}
+      ${asmpRow('Comps value weight','','wComps','%','1',100)}
+      <div class="asmp-row">
+        <div><div class="asmp-row-label" style="font-weight:500">Total weight</div></div>
+        <div class="asmp-row-input">
+          <span id="weight-total" style="font-size:14px;font-weight:500"></span>
+          <span class="unit">%</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  const el=$('weight-total');
+  if(el){const t=Math.round((ASMP.wRental+ASMP.wFlip+ASMP.wMomentum+ASMP.wComps)*100);el.textContent=t;el.style.color=t===100?'#3B6D11':'#A32D2D';}
+}
+
+function exportCSV(){
+  if(!deals.length){alert('No deals to export.');return;}
+  const rehabHdrs=REHAB_ITEMS.map(i=>i.label);
+  const hdrs=['Address','Strategy','Asking','Orig List','ARV','Rent/mo','Tax/mo','Beds','Baths','Sqft','Year Built','DOM','Total Rehab',...rehabHdrs,'Rental Score','Flip Score','Momentum','Comps','Investment Score','Tier'];
+  const rows=deals.map(d=>{
+    const s=scores(d),t=tier(s.composite),rt=rehabTotal(d);
+    return[d.address,d.strategy,d.askingPrice||'',d.origList||'',d.arv||'',d.rent||'',d.monthlyTax||'',d.beds||'',d.baths||'',d.sqft||'',d.yearBuilt||'',d.dom!=null?d.dom:'',rt,...REHAB_ITEMS.map(i=>d.rehab?.[i.key]||''),s.rental!=null?s.rental.toFixed(1):'',s.flip!=null?s.flip.toFixed(1):'',s.mom!=null?s.mom.toFixed(1):'',s.comps!=null?s.comps.toFixed(1):'',s.composite!=null?s.composite:'',t||''];
+  });
+  const csv=[hdrs,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='CentralPA_Deals.csv';a.click();
+}
+
+function showModal(html){$('modal-root').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()">${html}</div>`;}
+function closeModal(){$('modal-root').innerHTML='';}
+
+function loadDemo(){
+  deals=[
+    {id:uid(),address:'412 Verbeke St, Harrisburg, PA 17102',strategy:'SFR',askingPrice:129000,origList:145000,arv:165000,rent:1350,monthlyTax:220,sqft:1180,beds:3,baths:1.5,yearBuilt:1952,dom:38,rehab:{flooring:3200,paint:1800,vanities:2400}},
+    {id:uid(),address:'2204 Derry St, Harrisburg, PA 17104',strategy:'Fix & Flip',askingPrice:72000,origList:80000,arv:155000,monthlyTax:150,sqft:1440,beds:4,baths:2,yearBuilt:1928,dom:55,rehab:{flooring:5800,paint:2200,cabinets:12000,vanities:4500,appliances:3800,roof:14000,hvac:8500,windows:6000,plumbing:4200}},
+    {id:uid(),address:'318 Locust Ln, Lancaster, PA 17602',strategy:'Multi-Family',askingPrice:215000,origList:220000,arv:245000,rent:2100,monthlyTax:380,sqft:2200,beds:4,baths:3,yearBuilt:1965,dom:12,rehab:{paint:2400,appliances:4200}},
+    {id:uid(),address:'701 Market St, Lemoyne, PA 17043',strategy:'SFR',askingPrice:158000,origList:158000,arv:172000,rent:1450,monthlyTax:260,sqft:1320,beds:3,baths:2,yearBuilt:1978,dom:6,rehab:{flooring:2800,paint:1200,vanities:1800,appliances:2600}},
+  ];
+  save();renderDeals();
+}
+
+(function checkShare(){
+  try{
+    const p=new URLSearchParams(location.search).get('deal');
+    if(!p)return;
+    const data=JSON.parse(atob(p));
+    if(data.v===1&&data.deal){
+      const d={...data.deal,id:uid()};
+      if(!deals.find(x=>x.address===d.address))deals.push(d);
+      save();renderDeals();openDetail(d.id);
+    }
+  }catch(e){}
+})();
+
+renderDeals();
+</script>
+</body>
+</html>
